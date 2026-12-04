@@ -189,7 +189,7 @@ Exemplos:
 ## Limitações atuais
 
 - os repositories já não fazem `commit`, mas ainda dependem diretamente do SQLModel/SQLAlchemy;
-- ainda não existem testes automatizados;
+- os testes automatizados ainda são poucos (unit e smoke de imports, rodando no CI);
 - ainda não há versionamento explícito da API;
 - o nome do path `/vocabulary` está inconsistente com o nome do projeto;
 - alguns nomes de arquivos têm typo, como `Repositoy`;

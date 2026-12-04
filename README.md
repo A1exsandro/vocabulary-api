@@ -193,6 +193,32 @@ Run:
 docker run --env-file .env -p 8000:8000 vocabulary-api:local
 ```
 
+## CI e releases
+
+Pipelines no GitHub Actions, seguindo o [ADR-0014](https://github.com/A1exsandro/cloud-native-lab/blob/main/docs/adr/0014-image-supply-chain.md) do cloud-native-lab:
+
+| Workflow | Quando | O que faz |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | Pull requests e pushes em `develop`/`main` | ruff, testes (`unittest`, Python 3.12), build da imagem e scan com Trivy (CRITICAL com correção falha; HIGH é reportado). Não publica nada |
+| [`release.yml`](.github/workflows/release.yml) | Tag `vX.Y.Z` | Após aprovação no environment `release`: build, Trivy, SBOM (SPDX), push para `registry.nst.art.br/vocabulary-api:X.Y.Z` com o usuário `ci-push` e assinatura cosign keyless |
+
+Rodar as mesmas checagens localmente:
+
+```bash
+docker run --rm -e RUFF_NO_CACHE=true -v "$PWD:/src:ro" -w /src ghcr.io/astral-sh/ruff:0.14.0 check .
+python -m unittest discover -s tests -v
+```
+
+Publicar uma versão: `git tag vX.Y.Z && git push origin vX.Y.Z` a partir de `main`, e aprovar o job no GitHub. Tags de release são imutáveis: o pipeline recusa uma versão que já existe no registry. O deploy continua manual pelo cloud-native-lab.
+
+Verificar a assinatura:
+
+```bash
+cosign verify registry.nst.art.br/vocabulary-api@sha256:<digest> \
+  --certificate-identity https://github.com/A1exsandro/vocabulary-api/.github/workflows/release.yml@refs/tags/vX.Y.Z \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ## Documentação automática
 
 Como a aplicação usa FastAPI, a documentação OpenAPI já fica disponível ao subir a API:
