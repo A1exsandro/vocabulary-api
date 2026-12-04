@@ -11,7 +11,9 @@ class GrammarFormsTest(unittest.TestCase):
         self.assertEqual(sorted(GRAMMAR_FORMS), sorted(GRAMMAR_CLASS_SLUGS))
 
     def test_field_names_match_mobile(self):
-        keys = lambda slug: [field.key for field in GRAMMAR_FORMS[slug]]
+        def keys(slug):
+            return [field.key for field in GRAMMAR_FORMS[slug]]
+
         self.assertEqual(keys("verbos"), ["third_person", "past", "past_participle", "ing", "regularity"])
         self.assertEqual(keys("substantivos"), ["plural", "countability", "gender", "derivations"])
         self.assertEqual(keys("adverbios"), ["comparative", "superlative", "source", "usage", "example"])

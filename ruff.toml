@@ -1,0 +1,3 @@
+# Ruff configuration (vocabulary-api#23). Default rules (pyflakes and pycodestyle errors).
+target-version = "py312"
+line-length = 120
