@@ -27,6 +27,9 @@ class AsyncDatabaseSession:
             pool_size=5,
             max_overflow=10,
             pool_timeout=30,
+            # Check each connection on checkout, so a PostgreSQL restart does
+            # not leave dead connections in the pool (vocabulary-api#22).
+            pool_pre_ping=True,
         )
         self.async_session = sessionmaker(
             bind=self.engine,
