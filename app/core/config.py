@@ -13,6 +13,15 @@ load_dotenv()
 
 DB_CONFIG = os.getenv("DATABASE_URL")
 
+# Spanish as a second study language (vocabulary-api#8), the same `spanish`
+# column as vocabulary-mobile migration 2. `spanish_audio_key` is API only.
+# Nullable and idempotent, so existing rows and restarts are safe.
+SPANISH_COLUMNS_SQL = [
+    f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} VARCHAR"
+    for table in ("words", "phrases", "texts")
+    for column in ("spanish", "spanish_audio_key")
+]
+
 
 class AsyncDatabaseSession:
     def __init__(self):
@@ -55,6 +64,8 @@ class AsyncDatabaseSession:
 
             await conn.execute(text("ALTER TABLE words ADD COLUMN IF NOT EXISTS owner_user_id VARCHAR"))
             await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_words_owner_user_id ON words (owner_user_id)"))
+            for statement in SPANISH_COLUMNS_SQL:
+                await conn.execute(text(statement))
             await conn.execute(
                 text(
                     """

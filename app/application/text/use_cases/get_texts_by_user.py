@@ -27,13 +27,23 @@ class GetTextsByUserUseCase:
                     ExpiresIn=600,
                 )
 
+            spanish_audio_url = None
+            if entry.spanish_audio_key:
+                spanish_audio_url = s3_public.generate_presigned_url(
+                    "get_object",
+                    Params={"Bucket": S3_AUDIO_BUCKET_NAME, "Key": entry.spanish_audio_key},
+                    ExpiresIn=600,
+                )
+
             response.append(
                 TextListItem(
                     id=entry.id,
                     userId=entry.user_id,
                     english=entry.english,
                     portuguese=entry.portuguese,
+                    spanish=entry.spanish,
                     audioUrl=audio_url,
+                    spanishAudioUrl=spanish_audio_url,
                 )
             )
 
