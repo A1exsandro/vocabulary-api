@@ -41,12 +41,24 @@ class WordRepository:
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
-    async def create_word(self, english, portuguese, image_key, audio_key, category_id, owner_user_id=None):
+    async def create_word(
+        self,
+        english,
+        portuguese,
+        image_key,
+        audio_key,
+        category_id,
+        owner_user_id=None,
+        spanish=None,
+        spanish_audio_key=None,
+    ):
         word = Word(
             english=english,
             portuguese=portuguese,
+            spanish=spanish,
             image_key=image_key,
             audio_key=audio_key,
+            spanish_audio_key=spanish_audio_key,
             owner_user_id=owner_user_id,
         )
 
@@ -116,12 +128,34 @@ class WordRepository:
         result = await self.db.execute(stmt)
         return int(result.scalar_one())
 
-    async def update_word(self, word: Word, english: str, portuguese: str, image_key: str, audio_key: str, owner_user_id=None):
+    async def update_word(
+        self,
+        word: Word,
+        english: str,
+        portuguese: str,
+        image_key: str,
+        audio_key: str,
+        owner_user_id=None,
+        spanish=None,
+        spanish_audio_key=None,
+    ):
         word.english = english
         word.portuguese = portuguese
+        word.spanish = spanish
         word.image_key = image_key
         word.audio_key = audio_key
+        word.spanish_audio_key = spanish_audio_key
         word.owner_user_id = owner_user_id
+        self.db.add(word)
+        await self.db.flush()
+        return word
+
+    async def fill_missing_spanish(self, word: Word, spanish: str | None, spanish_audio_key: str | None):
+        """Gives a shared word the Spanish it lacks; a Spanish already there is kept."""
+        if not spanish or word.spanish:
+            return word
+        word.spanish = spanish
+        word.spanish_audio_key = spanish_audio_key
         self.db.add(word)
         await self.db.flush()
         return word
@@ -141,7 +175,9 @@ class WordRepository:
                 word_id=word_id,
                 text=phrase["text"],
                 translation=phrase.get("translation"),
+                spanish=phrase.get("spanish"),
                 audio_key=phrase.get("audio_key"),
+                spanish_audio_key=phrase.get("spanish_audio_key"),
             )
             self.db.add(phrase_model)
         await self.db.flush()

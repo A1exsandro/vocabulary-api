@@ -12,12 +12,15 @@ class TextManualCreate(BaseModel):
     user_id: str
     english: str
     portuguese: str
+    spanish: str | None = None
 
 
 class TextUpdate(BaseModel):
     user_id: str
     english: str
     portuguese: str
+    # Left out: the stored Spanish stays. Null or blank: it is cleared.
+    spanish: str | None = None
 
 
 class TextDelete(BaseModel):
@@ -35,4 +38,6 @@ class TextListItem(BaseModel):
     userId: str
     english: str
     portuguese: str
+    spanish: str | None = None
     audioUrl: str | None = None
+    spanishAudioUrl: str | None = None

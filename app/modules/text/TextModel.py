@@ -10,4 +10,6 @@ class TextEntry(SQLModel, table=True):
     user_id: str = Field(index=True)
     english: str
     portuguese: str
+    spanish: str | None = None
     audio_key: str | None = None
+    spanish_audio_key: str | None = None

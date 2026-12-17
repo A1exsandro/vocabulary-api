@@ -9,8 +9,10 @@ class Word(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     english: str = Field(index=True)
     portuguese: str | None = None
+    spanish: str | None = None
     image_key: str | None = None
     audio_key: str | None = None
+    spanish_audio_key: str | None = None
     owner_user_id: str | None = Field(default=None, index=True)
 
     phrases: list["Phrase"] = Relationship(back_populates="word")
@@ -64,7 +66,9 @@ class Phrase(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     text: str
     translation: str | None = None
+    spanish: str | None = None
     audio_key: str | None = None
+    spanish_audio_key: str | None = None
     word_id: UUID = Field(foreign_key="words.id")
 
     word: Word = Relationship(back_populates="phrases")

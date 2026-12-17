@@ -9,7 +9,7 @@ from app.application.word.use_cases.sentence_payload import normalize_sentences
 from app.core.config import commit_rollback
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.grammar_class_data import GRAMMAR_CLASSES
-from app.core.text_normalization import to_title_label
+from app.core.text_normalization import keep_or_replace, to_title_label
 from app.modules.word.WordRepositoy import WordRepository
 from app.modules.word.WordSchema import WordResponse, WordUpdate
 
@@ -84,6 +84,11 @@ class UpdateWordUseCase:
         if user_existing_target and user_existing_target.id != word_id:
             raise ConflictError("Essa palavra já está na sua lista.")
 
+        spanish = keep_or_replace("spanish" in update_form.model_fields_set, update_form.spanish, word.spanish)
+        spanish_audio_key = await self.audio_generator.keep_or_generate(
+            spanish, "es", word.spanish, word.spanish_audio_key
+        )
+
         user_links = await self.repository.count_user_links(word_id)
         if user_links > 1:
             new_word = await self.repository.create_word(
@@ -93,6 +98,8 @@ class UpdateWordUseCase:
                 audio_key=audio_key,
                 category_id=update_form.category_id,
                 owner_user_id=update_form.user_id,
+                spanish=spanish,
+                spanish_audio_key=spanish_audio_key,
             )
             await self.repository.replace_phrases(new_word.id, phrase_records)
             await self.repository.replace_word_grammar_classes(new_word.id, grammar_class_slugs)
@@ -108,6 +115,8 @@ class UpdateWordUseCase:
             image_key,
             audio_key,
             owner_user_id=update_form.user_id,
+            spanish=spanish,
+            spanish_audio_key=spanish_audio_key,
         )
         await self.repository.ensure_word_category(word_id, update_form.category_id)
         await self.repository.replace_phrases(word_id, phrase_records)

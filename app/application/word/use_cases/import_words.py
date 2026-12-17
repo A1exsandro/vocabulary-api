@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.ports.audio_generator import AudioGenerator
 from app.application.ports.image_generator import ImageGenerator
 from app.core.exceptions import ConflictError
-from app.core.text_normalization import to_title_label
+from app.core.text_normalization import clean_optional, keep_or_replace, to_title_label
 from app.modules.word.WordRepositoy import WordRepository
 from app.modules.word.WordSchema import WordImportError, WordImportItem, WordImportRequest, WordImportResponse
 
@@ -65,11 +65,14 @@ class ImportWordsUseCase:
             if not english:
                 continue
 
+            spanish = clean_optional(sentence.spanish)
             phrase_records.append(
                 {
                     "text": english,
                     "translation": sentence.portuguese.strip(),
+                    "spanish": spanish,
                     "audio_key": await self.audio_generator.generate(english),
+                    "spanish_audio_key": await self.audio_generator.generate_optional(spanish, "es"),
                 }
             )
 
@@ -86,6 +89,7 @@ class ImportWordsUseCase:
     async def _import_item(self, payload: WordImportRequest, item: WordImportItem) -> str:
         english = to_title_label(item.english)
         portuguese = item.portuguese.strip()
+        spanish = clean_optional(item.spanish)
         phrase_records = await self._build_phrase_records(item)
 
         if not english:
@@ -95,6 +99,12 @@ class ImportWordsUseCase:
         if not user_word:
             shareable_word = await self.repository.get_shareable_word_by_english(english)
             if shareable_word:
+                if spanish and not shareable_word.spanish:
+                    await self.repository.fill_missing_spanish(
+                        shareable_word,
+                        spanish,
+                        await self.audio_generator.generate_optional(spanish, "es"),
+                    )
                 await self.repository.ensure_word_category(shareable_word.id, payload.category_id)
                 await self.repository.link_user_word(payload.user_id, shareable_word.id)
                 return "linked"
@@ -108,6 +118,8 @@ class ImportWordsUseCase:
                 audio_key=audio_key,
                 category_id=payload.category_id,
                 owner_user_id=payload.user_id,
+                spanish=spanish,
+                spanish_audio_key=await self.audio_generator.generate_optional(spanish, "es"),
             )
             await self.repository.replace_phrases(word.id, phrase_records)
             await self.repository.link_user_word(payload.user_id, word.id)
@@ -122,6 +134,11 @@ class ImportWordsUseCase:
         user_links = await self.repository.count_user_links(user_word.id)
         image_key = await self.image_generator.generate(english)
         audio_key = await self.audio_generator.generate(english)
+        # An item without "spanish" keeps the stored one, as on edit.
+        spanish = keep_or_replace("spanish" in item.model_fields_set, item.spanish, user_word.spanish)
+        spanish_audio_key = await self.audio_generator.keep_or_generate(
+            spanish, "es", user_word.spanish, user_word.spanish_audio_key
+        )
 
         if user_links > 1:
             new_word = await self.repository.create_word(
@@ -131,6 +148,8 @@ class ImportWordsUseCase:
                 audio_key=audio_key,
                 category_id=payload.category_id,
                 owner_user_id=payload.user_id,
+                spanish=spanish,
+                spanish_audio_key=spanish_audio_key,
             )
             await self.repository.replace_phrases(new_word.id, phrase_records)
             await self.repository.link_user_word(payload.user_id, new_word.id)
@@ -144,6 +163,8 @@ class ImportWordsUseCase:
             image_key=image_key,
             audio_key=audio_key,
             owner_user_id=payload.user_id,
+            spanish=spanish,
+            spanish_audio_key=spanish_audio_key,
         )
         await self.repository.ensure_word_category(user_word.id, payload.category_id)
         await self.repository.replace_phrases(user_word.id, phrase_records)

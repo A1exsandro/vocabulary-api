@@ -52,7 +52,9 @@ class GetWordsByUserUseCase:
                         "id": phrase.id,
                         "text": phrase.text,
                         "translation": phrase.translation,
+                        "spanish": phrase.spanish,
                         "audioUrl": phrase_audio_url,
+                        "spanishAudioUrl": _build_presigned_url(S3_AUDIO_BUCKET_NAME, phrase.spanish_audio_key),
                     }
                 )
 
@@ -62,8 +64,10 @@ class GetWordsByUserUseCase:
                     "userId": user_id,
                     "english": word.english,
                     "portuguese": word.portuguese,
+                    "spanish": word.spanish,
                     "phrases": phrases,
                     "audioUrl": audio_url,
+                    "spanishAudioUrl": _build_presigned_url(S3_AUDIO_BUCKET_NAME, word.spanish_audio_key),
                     "imageUrl": image_url,
                     "grammarClasses": [
                         {

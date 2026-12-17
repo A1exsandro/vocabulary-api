@@ -11,12 +11,22 @@ class TextRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def create_text(self, user_id: str, english: str, portuguese: str, audio_key: str | None):
+    async def create_text(
+        self,
+        user_id: str,
+        english: str,
+        portuguese: str,
+        audio_key: str | None,
+        spanish: str | None = None,
+        spanish_audio_key: str | None = None,
+    ):
         entry = TextEntry(
             user_id=user_id,
             english=english,
             portuguese=portuguese,
+            spanish=spanish,
             audio_key=audio_key,
+            spanish_audio_key=spanish_audio_key,
         )
         self.db.add(entry)
         await self.db.flush()
@@ -32,10 +42,20 @@ class TextRepository:
         result = await self.db.execute(stmt)
         return result.scalars().all()
 
-    async def update_text(self, entry: TextEntry, english: str, portuguese: str, audio_key: str | None):
+    async def update_text(
+        self,
+        entry: TextEntry,
+        english: str,
+        portuguese: str,
+        audio_key: str | None,
+        spanish: str | None = None,
+        spanish_audio_key: str | None = None,
+    ):
         entry.english = english
         entry.portuguese = portuguese
+        entry.spanish = spanish
         entry.audio_key = audio_key
+        entry.spanish_audio_key = spanish_audio_key
         self.db.add(entry)
         await self.db.flush()
         return entry

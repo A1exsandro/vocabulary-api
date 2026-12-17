@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 class WordCreate(BaseModel):
     english: str
+    spanish: str | None = None
     user_id: str
     category_id: str
     grammar_class_slugs: list[str] = Field(default_factory=list)
@@ -14,6 +15,8 @@ class WordCreate(BaseModel):
 
 class WordUpdate(BaseModel):
     english: str
+    # Left out: the stored Spanish stays. Null or blank: it is cleared.
+    spanish: str | None = None
     user_id: str
     category_id: UUID
     grammar_class_slugs: list[str] = Field(default_factory=list)
@@ -31,11 +34,13 @@ class WordResponse(BaseModel):
 class PhraseImportItem(BaseModel):
     english: str
     portuguese: str
+    spanish: str | None = None
 
 
 class WordImportItem(BaseModel):
     english: str
     portuguese: str
+    spanish: str | None = None
     sentences: list[PhraseImportItem] = Field(default_factory=list)
 
 
