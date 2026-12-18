@@ -5,11 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.ports.audio_generator import AudioGenerator
 from app.application.ports.image_generator import ImageGenerator
 from app.application.ports.vocabulary_enricher import VocabularyEnricher
-from app.application.word.use_cases.sentence_payload import normalize_sentences
+from app.application.word.use_cases.word_content import build_phrase_records, resolve_word_content
 from app.core.config import commit_rollback
 from app.core.exceptions import ConflictError, NotFoundError
-from app.core.grammar_class_data import GRAMMAR_CLASSES
-from app.core.text_normalization import keep_or_replace, to_title_label
 from app.modules.word.WordRepositoy import WordRepository
 from app.modules.word.WordSchema import WordResponse, WordUpdate
 
@@ -28,36 +26,15 @@ class UpdateWordUseCase:
         self.audio_generator = audio_generator
         self.image_generator = image_generator
 
-    def _resolve_grammar_class_slugs(self, phrases_data: dict, update_form: WordUpdate) -> list[str]:
-        if not update_form.use_ai_grammar_classification:
-            return update_form.grammar_class_slugs
+    async def _build_word_assets(self, update_form: WordUpdate):
+        # The client's content (the user's own AI) or OpenRouter's (vocabulary-api#29).
+        content = resolve_word_content(update_form, self.vocabulary_enricher)
 
-        allowed_slugs = {item["slug"] for item in GRAMMAR_CLASSES}
-        grammar_class_slug = (phrases_data.get("grammar_class_slug") or "").strip().lower()
-        return [grammar_class_slug] if grammar_class_slug in allowed_slugs else []
+        image_key = await self.image_generator.generate(content.english)
+        audio_key = await self.audio_generator.generate(content.english)
+        phrase_records = await build_phrase_records(content.sentences, self.audio_generator)
 
-    async def _build_word_assets(self, english: str, update_form: WordUpdate):
-        phrases_data = self.vocabulary_enricher.enrich(english)
-        correct_word = to_title_label(phrases_data["correct_word"])
-        translation = phrases_data["translation"]
-        sentences = normalize_sentences(phrases_data.get("sentences"))
-        grammar_class_slugs = self._resolve_grammar_class_slugs(phrases_data, update_form)
-
-        image_key = await self.image_generator.generate(correct_word)
-        audio_key = await self.audio_generator.generate(correct_word)
-
-        phrase_records = []
-        for sentence in sentences:
-            sentence_audio_key = await self.audio_generator.generate(sentence["english"])
-            phrase_records.append(
-                {
-                    "text": sentence["english"],
-                    "translation": sentence.get("portuguese"),
-                    "audio_key": sentence_audio_key,
-                }
-            )
-
-        return correct_word, translation, image_key, audio_key, phrase_records, grammar_class_slugs
+        return content, image_key, audio_key, phrase_records
 
     async def _cleanup_orphan_word(self, word_id: UUID, word) -> None:
         if await self.repository.count_user_links(word_id) > 0:
@@ -75,16 +52,17 @@ class UpdateWordUseCase:
         if not await self.repository.exists_user_word(update_form.user_id, word_id):
             raise NotFoundError("Palavra não encontrada para este usuário.")
 
-        correct_word, translation, image_key, audio_key, phrase_records, grammar_class_slugs = await self._build_word_assets(
-            update_form.english.strip(),
-            update_form,
-        )
+        content, image_key, audio_key, phrase_records = await self._build_word_assets(update_form)
+        correct_word = content.english
+        translation = content.portuguese
+        grammar_class_slugs = content.grammar_class_slugs
 
         user_existing_target = await self.repository.get_user_word_by_english(update_form.user_id, correct_word)
         if user_existing_target and user_existing_target.id != word_id:
             raise ConflictError("Essa palavra já está na sua lista.")
 
-        spanish = keep_or_replace("spanish" in update_form.model_fields_set, update_form.spanish, word.spanish)
+        # The client's Spanish wins, even blank; then the AI one; else the stored one stays.
+        spanish = content.spanish if content.spanish_sent or content.spanish else word.spanish
         spanish_audio_key = await self.audio_generator.keep_or_generate(
             spanish, "es", word.spanish, word.spanish_audio_key
         )
