@@ -4,8 +4,21 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 
+class WordPhraseInput(BaseModel):
+    """A phrase written by the client, for example from the user's own AI (vocabulary-api#29)."""
+
+    english: str
+    portuguese: str | None = None
+    spanish: str | None = None
+
+
 class WordCreate(BaseModel):
     english: str
+    # Sent together with the phrases when the client brings the content, for
+    # example from the user's own AI: the API then saves it as sent and does not
+    # call OpenRouter. Left out: OpenRouter enriches the word, as before.
+    portuguese: str | None = None
+    phrases: list[WordPhraseInput] = Field(default_factory=list)
     spanish: str | None = None
     user_id: str
     category_id: str
@@ -15,7 +28,10 @@ class WordCreate(BaseModel):
 
 class WordUpdate(BaseModel):
     english: str
-    # Left out: the stored Spanish stays. Null or blank: it is cleared.
+    # As in WordCreate: with Portuguese the content is saved as sent.
+    portuguese: str | None = None
+    phrases: list[WordPhraseInput] = Field(default_factory=list)
+    # Left out: the AI Spanish, or else the stored one. Null or blank: it is cleared.
     spanish: str | None = None
     user_id: str
     category_id: UUID
