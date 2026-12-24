@@ -64,3 +64,22 @@ jobs:
           scan() { docker run --rm -v "$RUNNER_TEMP:/in:ro" "$TRIVY_IMAGE" image --quiet --input /in/image.tar --ignore-unfixed "$@"; }
           scan --severity HIGH --exit-code 0
           scan --severity CRITICAL --exit-code 1
+
+  # Release images are multi-arch (cloud-native-lab ADR-0016): build and scan
+  # the arm64 image too, on a native runner (no emulation).
+  image-arm64:
+    name: image build and scan (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build -t vocabulary-api:ci .
+      - name: Trivy (fixable CRITICAL fails, HIGH reported)
+        run: |
+          docker save vocabulary-api:ci -o "$RUNNER_TEMP/image.tar"
+          scan() { docker run --rm -v "$RUNNER_TEMP:/in:ro" "$TRIVY_IMAGE" image --quiet --input /in/image.tar --ignore-unfixed "$@"; }
+          scan --severity HIGH --exit-code 0
+          scan --severity CRITICAL --exit-code 1
